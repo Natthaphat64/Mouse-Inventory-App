@@ -1,139 +1,359 @@
-import { Stack } from 'expo-router'; // นำเข้า Stack เพื่อเปิดตัวควบคุมหน้าจอ
+import { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  FlatList,
   Image,
   SafeAreaView,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  View
+  View,
 } from 'react-native';
 
-// 1. ข้อมูลเมาส์สำหรับแสดงผลในคลังสินค้า (ปรับโทนรูปภาพและรายละเอียดเล็กน้อย)
-const products = [
-  {
-    id: '1',
-    name: 'Logitech G Pro X Superlight 2',
-    stock: 12,
-    category: 'Gaming Mouse',
-    location: '3 stores',
-    status: 'Active',
-    imageUrl: 'https://images.unsplash.com/photo-1615663245857-ac93bb7c39e7?w=150&auto=format&fit=crop&q=60'
-  },
-  {
-    id: '2',
-    name: 'Razer DeathAdder V3 Pro',
-    stock: 8,
-    category: 'Ergonomic Mouse',
-    location: '2 stores',
-    status: 'Active',
-    imageUrl: 'https://m.media-amazon.com/images/I/514G5ZEPm9L.jpg'
-  },
-  {
-    id: '3',
-    name: 'ZOWIE EC2-CW Wireless',
-    stock: 5,
-    category: 'Esports Mouse',
-    location: '1 store',
-    status: 'Active',
-    imageUrl: 'https://www.benq.eu/content/dam/zowie/en/product/mouse/wirelss/ec2-cw/01-ec2-cw-top.png'
-  },
-];
-
-const ProductHeader = () => {
-  return (
-    <View style={styles.headerWrapper}>
-      {/* Top Header Row */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.menuButton}>
-          <Text style={styles.menuIcon}>☰</Text>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Products</Text>
-        <TouchableOpacity style={styles.profileButton}>
-          <Text style={styles.profileIcon}>👤</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Search and Filter Row */}
-      <View style={styles.searchContainer}>
-        <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>🔍</Text>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search products....."
-            placeholderTextColor="#64748B"
-            editable={false}
-          />
-        </View>
-        <TouchableOpacity style={styles.addButton}>
-          <Text style={styles.addButtonText}>+ Add Product</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.filterButton}>
-          <Text style={styles.filterText}>Filter ⚡</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
+type Product = {
+  id: string;
+  name: string;
+  brand: string;
+  price: number;
+  dpi: string;
+  connection: string;
+  stock: number;
+  stock_text: string;
+  category: string;
+  location_count: number;
+  location_text: string;
+  badge_status: string;
+  image_url: string;
 };
 
+type FilterStatus = 'All' | 'Active' | 'Low in stock';
+
+const PRODUCTS_URL =
+  'https://raw.githubusercontent.com/Natthaphat64/Mouse-Inventory-App/refs/heads/main/products.json';
+
 export default function ProductsScreen() {
-  return (
-    <View style={styles.webContainer}>
-      {/* 🔮 เพิ่มตรงนี้เพื่อลบแถบ "Expo Starter" ด้านบนออกอย่างเด็ดขาด */}
-      <Stack.Screen options={{ headerShown: false }} />
-      
-      <SafeAreaView style={styles.phoneContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#1E293B" />
-        
-        {/* ส่วนหัวแอป */}
-        <ProductHeader />
+  const [products, setProducts] = useState<Product[]>([]);
+  const [searchText, setSearchText] = useState('');
+  const [filterStatus, setFilterStatus] =
+    useState<FilterStatus>('All');
+  const [loading, setLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState('');
 
-        {/* รายการสินค้าเมาส์ */}
-        <ScrollView style={styles.productsList} showsVerticalScrollIndicator={false}>
-          {products.map((product) => (
-            <View key={product.id} style={styles.productCard}>
-              <View style={styles.productCardInner}>
-                <Image
-                  source={{ uri: product.imageUrl }}
-                  style={styles.productImage}
-                  resizeMode="cover"
-                />
-                <View style={styles.productDetails}>
-                  <Text style={styles.stockText}>Stock: {product.stock} in stock</Text>
-                  <Text style={styles.categoryText}>Category: {product.category}</Text>
-                  <Text style={styles.locationText}>Location: {product.location}</Text>
-                </View>
-                <View style={styles.productActions}>
-                  <TouchableOpacity style={styles.statusButton}>
-                    <Text style={styles.statusText}>{product.status}</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-              <Text style={styles.productName}>{product.name}</Text>
+  const loadProducts = async () => {
+    try {
+      setLoading(true);
+      setErrorMessage('');
+
+      const response = await fetch(PRODUCTS_URL);
+
+      if (!response.ok) {
+        throw new Error('Cannot load products');
+      }
+
+      const data: Product[] = await response.json();
+      setProducts(data);
+    } catch (error) {
+      console.log(error);
+      setErrorMessage('Cannot load products from GitHub');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadProducts();
+  }, []);
+
+  const filteredProducts = useMemo(() => {
+    const keyword = searchText.toLowerCase().trim();
+
+    return products.filter((product) => {
+      const matchSearch =
+        product.name.toLowerCase().includes(keyword) ||
+        product.brand.toLowerCase().includes(keyword) ||
+        product.category.toLowerCase().includes(keyword);
+
+      const matchFilter =
+        filterStatus === 'All' ||
+        product.badge_status === filterStatus;
+
+      return matchSearch && matchFilter;
+    });
+  }, [products, searchText, filterStatus]);
+
+  const totalStock = products.reduce(
+    (total, product) => total + product.stock,
+    0
+  );
+
+  const lowStockCount = products.filter(
+    (product) =>
+      product.badge_status === 'Low in stock' ||
+      product.stock <= 3
+  ).length;
+
+  const changeFilter = () => {
+    if (filterStatus === 'All') {
+      setFilterStatus('Active');
+    } else if (filterStatus === 'Active') {
+      setFilterStatus('Low in stock');
+    } else {
+      setFilterStatus('All');
+    }
+  };
+
+  const renderProduct = ({ item }: { item: Product }) => {
+    const isLowStock =
+      item.badge_status === 'Low in stock' ||
+      item.stock <= 3;
+
+    return (
+      <View style={styles.productCard}>
+        <Image
+          source={{ uri: item.image_url }}
+          style={styles.productImage}
+          resizeMode="contain"
+        />
+
+        <View style={styles.productContent}>
+          <View style={styles.topRow}>
+            <Text style={styles.category}>
+              {item.category.toUpperCase()}
+            </Text>
+
+            <View
+              style={[
+                styles.statusBadge,
+                isLowStock
+                  ? styles.lowStockBadge
+                  : styles.activeBadge,
+              ]}
+            >
+              <Text style={styles.statusText}>
+                {item.badge_status}
+              </Text>
             </View>
-          ))}
-          <View style={{ height: 40 }} />
-        </ScrollView>
+          </View>
 
-        {/* เมนูด้านล่างสุด */}
+          <Text style={styles.productName}>
+            {item.name}
+          </Text>
+
+          <Text style={styles.brand}>
+            Brand: {item.brand}
+          </Text>
+
+          <Text style={styles.price}>
+            ฿{item.price.toLocaleString()}
+          </Text>
+
+          <View style={styles.detailGrid}>
+            <View style={styles.detailBox}>
+              <Text style={styles.detailLabel}>DPI</Text>
+              <Text style={styles.detailValue}>
+                {item.dpi}
+              </Text>
+            </View>
+
+            <View style={styles.detailBox}>
+              <Text style={styles.detailLabel}>
+                Connection
+              </Text>
+              <Text style={styles.detailValue}>
+                {item.connection}
+              </Text>
+            </View>
+
+            <View style={styles.detailBox}>
+              <Text style={styles.detailLabel}>Stock</Text>
+              <Text
+                style={[
+                  styles.detailValue,
+                  isLowStock && styles.lowStockText,
+                ]}
+              >
+                {item.stock_text}
+              </Text>
+            </View>
+
+            <View style={styles.detailBox}>
+              <Text style={styles.detailLabel}>
+                Location
+              </Text>
+              <Text style={styles.detailValue}>
+                {item.location_text}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <View style={styles.webBackground}>
+      <SafeAreaView style={styles.container}>
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor="#111827"
+        />
+
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.iconButton}>
+            <Text style={styles.menuIcon}>☰</Text>
+          </TouchableOpacity>
+
+          <View style={styles.titleArea}>
+            <Text style={styles.title}>
+              Mouse Inventory
+            </Text>
+            <Text style={styles.subtitle}>
+              Product Management
+            </Text>
+          </View>
+
+          <TouchableOpacity style={styles.profileButton}>
+            <Text>👤</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.actionSection}>
+          <View style={styles.searchBox}>
+            <Text style={styles.searchIcon}>🔍</Text>
+
+            <TextInput
+              style={styles.searchInput}
+              value={searchText}
+              onChangeText={setSearchText}
+              placeholder="Search name, brand or category"
+              placeholderTextColor="#94A3B8"
+            />
+
+            {searchText !== '' && (
+              <TouchableOpacity
+                onPress={() => setSearchText('')}
+              >
+                <Text style={styles.clearButton}>✕</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <View style={styles.buttonRow}>
+            <TouchableOpacity style={styles.addButton}>
+              <Text style={styles.addButtonText}>
+                ＋ Add Product
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.filterButton}
+              onPress={changeFilter}
+            >
+              <Text style={styles.filterButtonText}>
+                Filter: {filterStatus}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <View style={styles.summaryRow}>
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryNumber}>
+              {products.length}
+            </Text>
+            <Text style={styles.summaryLabel}>
+              Products
+            </Text>
+          </View>
+
+          <View style={styles.summaryCard}>
+            <Text style={styles.summaryNumber}>
+              {totalStock}
+            </Text>
+            <Text style={styles.summaryLabel}>
+              Total Stock
+            </Text>
+          </View>
+
+          <View style={styles.summaryCard}>
+            <Text style={styles.warningNumber}>
+              {lowStockCount}
+            </Text>
+            <Text style={styles.summaryLabel}>
+              Low Stock
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.listArea}>
+          {loading ? (
+            <View style={styles.centerBox}>
+              <ActivityIndicator
+                size="large"
+                color="#8B5CF6"
+              />
+              <Text style={styles.messageText}>
+                Loading products from GitHub...
+              </Text>
+            </View>
+          ) : errorMessage !== '' ? (
+            <View style={styles.centerBox}>
+              <Text style={styles.errorText}>
+                {errorMessage}
+              </Text>
+
+              <TouchableOpacity
+                style={styles.retryButton}
+                onPress={loadProducts}
+              >
+                <Text style={styles.retryButtonText}>
+                  Try Again
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <FlatList
+              data={filteredProducts}
+              renderItem={renderProduct}
+              keyExtractor={(item) => item.id}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.productList}
+              ListEmptyComponent={
+                <View style={styles.centerBox}>
+                  <Text style={styles.messageText}>
+                    Product not found
+                  </Text>
+                </View>
+              }
+            />
+          )}
+        </View>
+
         <View style={styles.bottomNav}>
           <TouchableOpacity style={styles.navItem}>
             <Text style={styles.navIcon}>🏠</Text>
             <Text style={styles.navText}>Home</Text>
           </TouchableOpacity>
+
           <TouchableOpacity style={styles.navItem}>
             <Text style={styles.navIcon}>➕</Text>
             <Text style={styles.navText}>Add</Text>
           </TouchableOpacity>
+
           <TouchableOpacity style={styles.navItem}>
-            <Text style={[styles.navIcon, { color: '#A78BFA' }]}>🖱️</Text>
-            <Text style={[styles.navText, { color: '#A78BFA', fontWeight: '600' }]}>Products</Text>
+            <Text style={styles.activeNavIcon}>🖱️</Text>
+            <Text style={styles.activeNavText}>
+              Products
+            </Text>
           </TouchableOpacity>
+
           <TouchableOpacity style={styles.navItem}>
             <Text style={styles.navIcon}>📂</Text>
-            <Text style={styles.navText}>Categories</Text>
+            <Text style={styles.navText}>
+              Categories
+            </Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -142,190 +362,339 @@ export default function ProductsScreen() {
 }
 
 const styles = StyleSheet.create({
-  // ปรับพื้นหลังรอบข้างให้มืดเข้ากับหน้าจอหลัก
-  webContainer: {
+  webBackground: {
     flex: 1,
-    backgroundColor: '#0F172A', 
+    backgroundColor: '#020617',
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  // เปลี่ยนแอปด้านในให้เป็นพื้นหลังสีดำ/เทาเข้ม (Dark Mode)
-  phoneContainer: {
+
+  container: {
+    flex: 1,
     width: '100%',
-    maxWidth: 450, 
-    height: '100%',
-    maxHeight: 850,
-    backgroundColor: '#0F172A', // สีพื้นหลังหลักแอป
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 5,
-    overflow: 'hidden',
+    maxWidth: 480,
+    backgroundColor: '#0F172A',
   },
-  headerWrapper: {
-    backgroundColor: '#1E293B', // หัวข้อแอปสีเทาเข้ม
+
+  header: {
+    height: 76,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#111827',
+    paddingHorizontal: 18,
     borderBottomWidth: 1,
     borderBottomColor: '#334155',
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 15,
-  },
-  menuButton: {
-    width: 30,
-    height: 30,
-    justifyContent: 'center',
+
+  iconButton: {
+    width: 40,
     alignItems: 'center',
   },
+
   menuIcon: {
-    fontSize: 22,
-    color: '#F8FAFC',
+    color: '#FFFFFF',
+    fontSize: 23,
   },
-  headerTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#F8FAFC',
-  },
-  profileButton: {
-    width: 32,
-    height: 32,
-    backgroundColor: '#8B5CF6', 
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  profileIcon: {
-    fontSize: 14,
-    color: 'white',
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-  },
-  searchBar: {
+
+  titleArea: {
     flex: 1,
+    alignItems: 'center',
+  },
+
+  title: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+
+  subtitle: {
+    color: '#94A3B8',
+    fontSize: 11,
+    marginTop: 2,
+  },
+
+  profileButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#8B5CF6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  actionSection: {
+    backgroundColor: '#111827',
+    paddingHorizontal: 18,
+    paddingBottom: 15,
+  },
+
+  searchBox: {
+    height: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#334155', // กล่องค้นหาสีเข้มขึ้น
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    marginRight: 10,
+    backgroundColor: '#1E293B',
+    borderRadius: 10,
+    paddingHorizontal: 12,
   },
+
   searchIcon: {
-    fontSize: 14,
-    marginRight: 6,
+    marginRight: 8,
   },
+
   searchInput: {
     flex: 1,
-    height: 36,
-    fontSize: 14,
-    color: '#F8FAFC',
+    color: '#FFFFFF',
+    fontSize: 13,
   },
+
+  clearButton: {
+    color: '#CBD5E1',
+    padding: 5,
+  },
+
+  buttonRow: {
+    flexDirection: 'row',
+    marginTop: 11,
+  },
+
   addButton: {
-    backgroundColor: '#8B5CF6', 
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginRight: 10,
+    flex: 1,
+    height: 41,
+    backgroundColor: '#8B5CF6',
+    borderRadius: 9,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 6,
   },
+
   addButtonText: {
-    color: 'white',
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 13,
+  },
+
+  filterButton: {
+    flex: 1,
+    height: 41,
+    backgroundColor: '#1E293B',
+    borderRadius: 9,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 6,
+  },
+
+  filterButtonText: {
+    color: '#C4B5FD',
+    fontWeight: '600',
     fontSize: 12,
+  },
+
+  summaryRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+
+  summaryCard: {
+    flex: 1,
+    backgroundColor: '#1E293B',
+    borderRadius: 10,
+    alignItems: 'center',
+    paddingVertical: 10,
+    marginHorizontal: 4,
+  },
+
+  summaryNumber: {
+    color: '#A78BFA',
+    fontSize: 21,
     fontWeight: 'bold',
   },
-  filterButton: {
-    paddingVertical: 10,
+
+  warningNumber: {
+    color: '#FB923C',
+    fontSize: 21,
+    fontWeight: 'bold',
   },
-  filterText: {
-    color: '#A78BFA',
-    fontSize: 13,
-    fontWeight: '600',
+
+  summaryLabel: {
+    color: '#94A3B8',
+    fontSize: 10,
+    marginTop: 2,
   },
-  productsList: {
+
+  listArea: {
     flex: 1,
-    padding: 20,
   },
+
+  productList: {
+    paddingHorizontal: 17,
+    paddingBottom: 20,
+  },
+
   productCard: {
-    backgroundColor: '#1E293B', // การ์ดสินค้าสีเทาเข้ม ตัดกับพื้นหลังแอป
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
+    backgroundColor: '#1E293B',
+    borderRadius: 15,
+    marginBottom: 15,
+    overflow: 'hidden',
     borderWidth: 1,
     borderColor: '#334155',
   },
-  productCardInner: {
+
+  productImage: {
+    width: '100%',
+    height: 190,
+    backgroundColor: '#FFFFFF',
+  },
+
+  productContent: {
+    padding: 15,
+  },
+
+  topRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
+  },
+
+  category: {
+    color: '#A78BFA',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+
+  statusBadge: {
+    borderRadius: 15,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+
+  activeBadge: {
+    backgroundColor: '#166534',
+  },
+
+  lowStockBadge: {
+    backgroundColor: '#9A3412',
+  },
+
+  statusText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: 'bold',
+  },
+
+  productName: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: 'bold',
+    marginTop: 9,
+  },
+
+  brand: {
+    color: '#94A3B8',
+    fontSize: 12,
+    marginTop: 6,
+  },
+
+  price: {
+    color: '#C4B5FD',
+    fontSize: 21,
+    fontWeight: 'bold',
+    marginTop: 7,
+  },
+
+  detailGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginTop: 14,
+  },
+
+  detailBox: {
+    width: '48%',
+    backgroundColor: '#0F172A',
+    borderRadius: 8,
+    padding: 10,
     marginBottom: 8,
   },
-  productImage: {
-    width: 64,
-    height: 64,
-    borderRadius: 8,
-    backgroundColor: '#334155',
+
+  detailLabel: {
+    color: '#64748B',
+    fontSize: 10,
   },
-  productDetails: {
+
+  detailValue: {
+    color: '#E2E8F0',
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 3,
+  },
+
+  lowStockText: {
+    color: '#FB923C',
+  },
+
+  centerBox: {
     flex: 1,
-    paddingHorizontal: 12,
-  },
-  stockText: {
-    fontSize: 13,
-    color: '#CBD5E1',
-    marginBottom: 2,
-  },
-  categoryText: {
-    fontSize: 13,
-    color: '#CBD5E1',
-    marginBottom: 2,
-  },
-  locationText: {
-    fontSize: 13,
-    color: '#94A3B8',
-  },
-  productActions: {
+    alignItems: 'center',
     justifyContent: 'center',
+    padding: 30,
   },
-  statusButton: {
-    backgroundColor: '#8B5CF6', 
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
+
+  messageText: {
+    color: '#CBD5E1',
+    marginTop: 12,
   },
-  statusText: {
-    color: 'white',
-    fontSize: 12,
-    fontWeight: 'bold',
+
+  errorText: {
+    color: '#FCA5A5',
+    textAlign: 'center',
   },
-  productName: {
-    fontSize: 15,
-    fontWeight: 'bold',
-    color: '#F8FAFC',
-    marginTop: 4,
-  },
-  bottomNav: {
-    flexDirection: 'row',
-    backgroundColor: '#1E293B', // เมนูด้านล่างสีเข้ม
+
+  retryButton: {
+    backgroundColor: '#8B5CF6',
+    borderRadius: 8,
+    paddingHorizontal: 20,
     paddingVertical: 10,
+    marginTop: 14,
+  },
+
+  retryButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+  },
+
+  bottomNav: {
+    height: 66,
+    flexDirection: 'row',
+    backgroundColor: '#111827',
     borderTopWidth: 1,
     borderTopColor: '#334155',
   },
+
   navItem: {
     flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
   },
+
   navIcon: {
-    fontSize: 22,
-    marginBottom: 2,
+    fontSize: 18,
+    opacity: 0.6,
   },
+
   navText: {
-    fontSize: 12,
-    color: '#94A3B8',
+    color: '#64748B',
+    fontSize: 10,
+    marginTop: 3,
+  },
+
+  activeNavIcon: {
+    fontSize: 20,
+  },
+
+  activeNavText: {
+    color: '#C4B5FD',
+    fontSize: 10,
+    fontWeight: 'bold',
+    marginTop: 3,
   },
 });
