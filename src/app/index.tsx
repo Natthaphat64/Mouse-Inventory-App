@@ -12,32 +12,50 @@ import {
   View,
 } from 'react-native';
 
+type ApiProduct = {
+  id: number;
+  name: string;
+  brand: string | null;
+  model: string | null;
+  price: string | number;
+  stock: string | number;
+  description: string | null;
+  image_url: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type ProductsApiResponse = {
+  success: boolean;
+  total: number;
+  data: ApiProduct[];
+  message?: string;
+};
+
 type Product = {
   id: string;
   name: string;
   brand: string;
+  model: string;
   price: number;
-  dpi: string;
-  connection: string;
   stock: number;
-  stock_text: string;
-  category: string;
-  location_count: number;
-  location_text: string;
-  badge_status: string;
-  image_url: string;
+  description: string;
+  imageUrl: string;
+  status: string;
 };
 
-type FilterStatus = 'All' | 'Active' | 'Low in stock';
+type FilterStatus = 'All' | 'Available' | 'Low in stock';
 
 const PRODUCTS_URL =
-  'https://raw.githubusercontent.com/Natthaphat64/Mouse-Inventory-App/refs/heads/main/products.json';
+  'http://119.59.102.161:3016/api/products';
 
 export default function ProductsScreen() {
   const [products, setProducts] = useState<Product[]>([]);
   const [searchText, setSearchText] = useState('');
   const [filterStatus, setFilterStatus] =
     useState<FilterStatus>('All');
+
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -49,14 +67,42 @@ export default function ProductsScreen() {
       const response = await fetch(PRODUCTS_URL);
 
       if (!response.ok) {
-        throw new Error('Cannot load products');
+        throw new Error(
+          `Cannot load products: HTTP ${response.status}`,
+        );
       }
 
-      const data: Product[] = await response.json();
-      setProducts(data);
+      const result: ProductsApiResponse =
+        await response.json();
+
+      if (!result.success || !Array.isArray(result.data)) {
+        throw new Error(
+          result.message || 'Invalid API response',
+        );
+      }
+
+      const mappedProducts: Product[] = result.data.map(
+        (item) => ({
+          id: String(item.id),
+          name: item.name,
+          brand: item.brand || 'Unknown brand',
+          model: item.model || '-',
+          price: Number(item.price) || 0,
+          stock: Number(item.stock) || 0,
+          description:
+            item.description || 'No description',
+          imageUrl: item.image_url || '',
+          status: item.status || 'available',
+        }),
+      );
+
+      setProducts(mappedProducts);
     } catch (error) {
-      console.log(error);
-      setErrorMessage('Cannot load products from GitHub');
+      console.log('Load products error:', error);
+
+      setErrorMessage(
+        'Cannot load products from Cloud Server',
+      );
     } finally {
       setLoading(false);
     }
@@ -67,17 +113,25 @@ export default function ProductsScreen() {
   }, []);
 
   const filteredProducts = useMemo(() => {
-    const keyword = searchText.toLowerCase().trim();
+    const keyword = searchText
+      .toLowerCase()
+      .trim();
 
     return products.filter((product) => {
       const matchSearch =
         product.name.toLowerCase().includes(keyword) ||
         product.brand.toLowerCase().includes(keyword) ||
-        product.category.toLowerCase().includes(keyword);
+        product.model.toLowerCase().includes(keyword) ||
+        product.description
+          .toLowerCase()
+          .includes(keyword);
+
+      const isLowStock = product.stock <= 3;
 
       const matchFilter =
         filterStatus === 'All' ||
-        product.badge_status === filterStatus;
+        (filterStatus === 'Available' && !isLowStock) ||
+        (filterStatus === 'Low in stock' && isLowStock);
 
       return matchSearch && matchFilter;
     });
@@ -85,43 +139,54 @@ export default function ProductsScreen() {
 
   const totalStock = products.reduce(
     (total, product) => total + product.stock,
-    0
+    0,
   );
 
   const lowStockCount = products.filter(
-    (product) =>
-      product.badge_status === 'Low in stock' ||
-      product.stock <= 3
+    (product) => product.stock <= 3,
   ).length;
 
   const changeFilter = () => {
     if (filterStatus === 'All') {
-      setFilterStatus('Active');
-    } else if (filterStatus === 'Active') {
-      setFilterStatus('Low in stock');
-    } else {
-      setFilterStatus('All');
+      setFilterStatus('Available');
+      return;
     }
+
+    if (filterStatus === 'Available') {
+      setFilterStatus('Low in stock');
+      return;
+    }
+
+    setFilterStatus('All');
   };
 
-  const renderProduct = ({ item }: { item: Product }) => {
-    const isLowStock =
-      item.badge_status === 'Low in stock' ||
-      item.stock <= 3;
+  const renderProduct = ({
+    item,
+  }: {
+    item: Product;
+  }) => {
+    const isLowStock = item.stock <= 3;
 
     return (
       <View style={styles.productCard}>
-        <Image
-          source={{ uri: item.image_url }}
-          style={styles.productImage}
-          resizeMode="contain"
-        />
+        {item.imageUrl ? (
+          <Image
+            source={{ uri: item.imageUrl }}
+            style={styles.productImage}
+            resizeMode="contain"
+          />
+        ) : (
+          <View style={styles.imagePlaceholder}>
+            <Text style={styles.mouseEmoji}>🖱️</Text>
+            <Text style={styles.noImageText}>
+              No product image
+            </Text>
+          </View>
+        )}
 
         <View style={styles.productContent}>
           <View style={styles.topRow}>
-            <Text style={styles.category}>
-              {item.category.toUpperCase()}
-            </Text>
+            <Text style={styles.category}>MOUSE</Text>
 
             <View
               style={[
@@ -132,7 +197,9 @@ export default function ProductsScreen() {
               ]}
             >
               <Text style={styles.statusText}>
-                {item.badge_status}
+                {isLowStock
+                  ? 'Low in stock'
+                  : 'Available'}
               </Text>
             </View>
           </View>
@@ -146,44 +213,60 @@ export default function ProductsScreen() {
           </Text>
 
           <Text style={styles.price}>
-            ฿{item.price.toLocaleString()}
+            ฿{item.price.toLocaleString('th-TH')}
+          </Text>
+
+          <Text
+            style={styles.description}
+            numberOfLines={3}
+          >
+            {item.description}
           </Text>
 
           <View style={styles.detailGrid}>
             <View style={styles.detailBox}>
-              <Text style={styles.detailLabel}>DPI</Text>
+              <Text style={styles.detailLabel}>
+                Model
+              </Text>
+
               <Text style={styles.detailValue}>
-                {item.dpi}
+                {item.model}
               </Text>
             </View>
 
             <View style={styles.detailBox}>
               <Text style={styles.detailLabel}>
-                Connection
+                Stock
               </Text>
-              <Text style={styles.detailValue}>
-                {item.connection}
-              </Text>
-            </View>
 
-            <View style={styles.detailBox}>
-              <Text style={styles.detailLabel}>Stock</Text>
               <Text
                 style={[
                   styles.detailValue,
-                  isLowStock && styles.lowStockText,
+                  isLowStock &&
+                    styles.lowStockText,
                 ]}
               >
-                {item.stock_text}
+                {item.stock} units
               </Text>
             </View>
 
             <View style={styles.detailBox}>
               <Text style={styles.detailLabel}>
-                Location
+                Status
               </Text>
+
               <Text style={styles.detailValue}>
-                {item.location_text}
+                {item.status}
+              </Text>
+            </View>
+
+            <View style={styles.detailBox}>
+              <Text style={styles.detailLabel}>
+                Data source
+              </Text>
+
+              <Text style={styles.detailValue}>
+                Cloud MySQL
               </Text>
             </View>
           </View>
@@ -209,12 +292,15 @@ export default function ProductsScreen() {
             <Text style={styles.title}>
               Mouse Inventory
             </Text>
+
             <Text style={styles.subtitle}>
-              Product Management
+              Cloud Product Management
             </Text>
           </View>
 
-          <TouchableOpacity style={styles.profileButton}>
+          <TouchableOpacity
+            style={styles.profileButton}
+          >
             <Text>👤</Text>
           </TouchableOpacity>
         </View>
@@ -227,7 +313,7 @@ export default function ProductsScreen() {
               style={styles.searchInput}
               value={searchText}
               onChangeText={setSearchText}
-              placeholder="Search name, brand or category"
+              placeholder="Search name, brand or model"
               placeholderTextColor="#94A3B8"
             />
 
@@ -235,15 +321,20 @@ export default function ProductsScreen() {
               <TouchableOpacity
                 onPress={() => setSearchText('')}
               >
-                <Text style={styles.clearButton}>✕</Text>
+                <Text style={styles.clearButton}>
+                  ✕
+                </Text>
               </TouchableOpacity>
             )}
           </View>
 
           <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.addButton}>
+            <TouchableOpacity
+              style={styles.addButton}
+              onPress={loadProducts}
+            >
               <Text style={styles.addButtonText}>
-                ＋ Add Product
+                ↻ Refresh Cloud
               </Text>
             </TouchableOpacity>
 
@@ -251,7 +342,9 @@ export default function ProductsScreen() {
               style={styles.filterButton}
               onPress={changeFilter}
             >
-              <Text style={styles.filterButtonText}>
+              <Text
+                style={styles.filterButtonText}
+              >
                 Filter: {filterStatus}
               </Text>
             </TouchableOpacity>
@@ -263,6 +356,7 @@ export default function ProductsScreen() {
             <Text style={styles.summaryNumber}>
               {products.length}
             </Text>
+
             <Text style={styles.summaryLabel}>
               Products
             </Text>
@@ -272,6 +366,7 @@ export default function ProductsScreen() {
             <Text style={styles.summaryNumber}>
               {totalStock}
             </Text>
+
             <Text style={styles.summaryLabel}>
               Total Stock
             </Text>
@@ -281,6 +376,7 @@ export default function ProductsScreen() {
             <Text style={styles.warningNumber}>
               {lowStockCount}
             </Text>
+
             <Text style={styles.summaryLabel}>
               Low Stock
             </Text>
@@ -294,8 +390,9 @@ export default function ProductsScreen() {
                 size="large"
                 color="#8B5CF6"
               />
+
               <Text style={styles.messageText}>
-                Loading products from GitHub...
+                Loading products from Cloud...
               </Text>
             </View>
           ) : errorMessage !== '' ? (
@@ -308,7 +405,9 @@ export default function ProductsScreen() {
                 style={styles.retryButton}
                 onPress={loadProducts}
               >
-                <Text style={styles.retryButtonText}>
+                <Text
+                  style={styles.retryButtonText}
+                >
                   Try Again
                 </Text>
               </TouchableOpacity>
@@ -319,7 +418,9 @@ export default function ProductsScreen() {
               renderItem={renderProduct}
               keyExtractor={(item) => item.id}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.productList}
+              contentContainerStyle={
+                styles.productList
+              }
               ListEmptyComponent={
                 <View style={styles.centerBox}>
                   <Text style={styles.messageText}>
@@ -343,7 +444,9 @@ export default function ProductsScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.navItem}>
-            <Text style={styles.activeNavIcon}>🖱️</Text>
+            <Text style={styles.activeNavIcon}>
+              🖱️
+            </Text>
             <Text style={styles.activeNavText}>
               Products
             </Text>
@@ -545,6 +648,24 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
 
+  imagePlaceholder: {
+    width: '100%',
+    height: 190,
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  mouseEmoji: {
+    fontSize: 60,
+  },
+
+  noImageText: {
+    color: '#64748B',
+    fontSize: 12,
+    marginTop: 8,
+  },
+
   productContent: {
     padding: 15,
   },
@@ -599,6 +720,13 @@ const styles = StyleSheet.create({
     fontSize: 21,
     fontWeight: 'bold',
     marginTop: 7,
+  },
+
+  description: {
+    color: '#CBD5E1',
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 8,
   },
 
   detailGrid: {
