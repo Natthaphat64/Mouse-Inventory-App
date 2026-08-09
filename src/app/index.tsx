@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -28,8 +29,7 @@ type ApiProduct = {
 
 type ProductsApiResponse = {
   success: boolean;
-  total: number;
-  data: ApiProduct[];
+  products: ApiProduct[];
   message?: string;
 };
 
@@ -51,6 +51,7 @@ const PRODUCTS_URL =
   'http://119.59.102.161:3016/api/products';
 
 export default function ProductsScreen() {
+  const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [searchText, setSearchText] = useState('');
   const [filterStatus, setFilterStatus] =
@@ -73,15 +74,15 @@ export default function ProductsScreen() {
       }
 
       const result: ProductsApiResponse =
-        await response.json();
+  await response.json();
 
-      if (!result.success || !Array.isArray(result.data)) {
-        throw new Error(
-          result.message || 'Invalid API response',
-        );
-      }
+if (!result.success || !Array.isArray(result.products)) {
+  throw new Error(
+    result.message || 'Invalid API response',
+  );
+}
 
-      const mappedProducts: Product[] = result.data.map(
+const mappedProducts: Product[] = result.products.map(
         (item) => ({
           id: String(item.id),
           name: item.name,
@@ -270,6 +271,30 @@ export default function ProductsScreen() {
               </Text>
             </View>
           </View>
+
+          <TouchableOpacity
+            style={styles.editButton}
+            onPress={() =>
+              router.push({
+                pathname: '/edit',
+                params: {
+                  id: item.id,
+                  name: item.name,
+                  brand: item.brand,
+                  model: item.model,
+                  price: String(item.price),
+                  stock: String(item.stock),
+                  description: item.description,
+                  imageUrl: item.imageUrl,
+                  status: item.status,
+                },
+              }as any)
+            }
+          >
+            <Text style={styles.editButtonText}>
+              ✏️ Edit Product
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -438,7 +463,10 @@ export default function ProductsScreen() {
             <Text style={styles.navText}>Home</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.navItem}>
+          <TouchableOpacity
+            style={styles.navItem}
+            onPress={() => router.push('/add')}
+          >
             <Text style={styles.navIcon}>➕</Text>
             <Text style={styles.navText}>Add</Text>
           </TouchableOpacity>
@@ -758,6 +786,21 @@ const styles = StyleSheet.create({
 
   lowStockText: {
     color: '#FB923C',
+  },
+
+  editButton: {
+    height: 44,
+    backgroundColor: '#8B5CF6',
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 6,
+  },
+
+  editButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
 
   centerBox: {
