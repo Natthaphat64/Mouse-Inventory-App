@@ -1,14 +1,14 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import {
-    Alert,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
 const PRODUCTS_URL =
@@ -24,7 +24,6 @@ export default function AddProductScreen() {
   const [stock, setStock] = useState('');
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
-
   const [saving, setSaving] = useState(false);
 
   const saveProduct = async () => {
@@ -72,7 +71,7 @@ export default function AddProductScreen() {
         `Product added successfully (ID: ${result.productId})`,
       );
 
-      router.replace('/');
+      router.replace('/products' as any);
     } catch (error) {
       console.log('Add product error:', error);
 
@@ -91,7 +90,7 @@ export default function AddProductScreen() {
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={() => router.replace('/products' as any)}
           >
             <Text style={styles.backText}>‹</Text>
           </TouchableOpacity>
@@ -100,7 +99,6 @@ export default function AddProductScreen() {
             <Text style={styles.title}>
               Add Product
             </Text>
-
             <Text style={styles.subtitle}>
               Add new mouse to inventory
             </Text>
@@ -113,10 +111,7 @@ export default function AddProductScreen() {
           contentContainerStyle={styles.form}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.label}>
-            Product Name *
-          </Text>
-
+          <Text style={styles.label}>Product Name *</Text>
           <TextInput
             style={styles.input}
             value={name}
@@ -126,7 +121,6 @@ export default function AddProductScreen() {
           />
 
           <Text style={styles.label}>Brand</Text>
-
           <TextInput
             style={styles.input}
             value={brand}
@@ -136,7 +130,6 @@ export default function AddProductScreen() {
           />
 
           <Text style={styles.label}>Model</Text>
-
           <TextInput
             style={styles.input}
             value={model}
@@ -148,7 +141,6 @@ export default function AddProductScreen() {
           <View style={styles.row}>
             <View style={styles.half}>
               <Text style={styles.label}>Price</Text>
-
               <TextInput
                 style={styles.input}
                 value={price}
@@ -161,7 +153,6 @@ export default function AddProductScreen() {
 
             <View style={styles.half}>
               <Text style={styles.label}>Stock</Text>
-
               <TextInput
                 style={styles.input}
                 value={stock}
@@ -173,15 +164,9 @@ export default function AddProductScreen() {
             </View>
           </View>
 
-          <Text style={styles.label}>
-            Description
-          </Text>
-
+          <Text style={styles.label}>Description</Text>
           <TextInput
-            style={[
-              styles.input,
-              styles.descriptionInput,
-            ]}
+            style={[styles.input, styles.descriptionInput]}
             value={description}
             onChangeText={setDescription}
             placeholder="Product description"
@@ -190,10 +175,7 @@ export default function AddProductScreen() {
             textAlignVertical="top"
           />
 
-          <Text style={styles.label}>
-            Image URL
-          </Text>
-
+          <Text style={styles.label}>Image URL</Text>
           <TextInput
             style={styles.input}
             value={imageUrl}
@@ -212,7 +194,6 @@ export default function AddProductScreen() {
               <Text style={styles.statusLabel}>
                 Product Status
               </Text>
-
               <Text style={styles.statusDescription}>
                 New products will be available
               </Text>
@@ -234,15 +215,13 @@ export default function AddProductScreen() {
             disabled={saving}
           >
             <Text style={styles.saveButtonText}>
-              {saving
-                ? 'Saving...'
-                : '+ Add Product'}
+              {saving ? 'Saving...' : '+ Add Product'}
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.cancelButton}
-            onPress={() => router.back()}
+            onPress={() => router.replace('/products' as any)}
           >
             <Text style={styles.cancelButtonText}>
               Cancel

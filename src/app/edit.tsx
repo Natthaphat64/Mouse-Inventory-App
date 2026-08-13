@@ -1,7 +1,3 @@
-import {
-  useLocalSearchParams,
-  useRouter,
-} from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   Alert,
@@ -13,6 +9,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import {
+  useLocalSearchParams,
+  useRouter,
+} from 'expo-router';
 
 const PRODUCTS_URL =
   'http://119.59.102.161:3016/api/products';
@@ -111,7 +111,7 @@ export default function EditProductScreen() {
         'Product updated successfully',
       );
 
-      router.replace('/');
+      router.replace('/products' as any);
     } catch (error) {
       console.log('Edit product error:', error);
 
@@ -129,11 +129,11 @@ export default function EditProductScreen() {
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity
-  style={styles.backButton}
-  onPress={() => router.replace('/')}
->
-  <Text style={styles.backText}>‹</Text>
-</TouchableOpacity>
+            style={styles.backButton}
+            onPress={() => router.replace('/products' as any)}
+          >
+            <Text style={styles.backText}>‹</Text>
+          </TouchableOpacity>
 
           <View style={styles.headerCenter}>
             <Text style={styles.title}>
@@ -280,13 +280,13 @@ export default function EditProductScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-  style={styles.cancelButton}
-  onPress={() => router.replace('/')}
->
-  <Text style={styles.cancelButtonText}>
-    Cancel
-  </Text>
-</TouchableOpacity>
+            style={styles.cancelButton}
+            onPress={() => router.replace('/products' as any)}
+          >
+            <Text style={styles.cancelButtonText}>
+              Cancel
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
     </View>
